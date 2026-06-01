@@ -1,11 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
-import Stripe from "stripe";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2026-05-27.dahlia",
-});
+import { getStripe } from "@/lib/stripe";
 
 const checkoutSchema = z.object({
   creatorId: z.string().uuid(),
@@ -112,7 +108,7 @@ export async function POST(request: Request) {
       .map((w: string) => w[0].toUpperCase() + w.slice(1))
       .join(" ");
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await getStripe().checkout.sessions.create({
       mode: "payment",
       customer_email: user.email ?? undefined,
       line_items: [

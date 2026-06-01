@@ -1,11 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import Stripe from "stripe";
 import { z } from "zod";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2026-05-27.dahlia",
-});
+import { getStripe } from "@/lib/stripe";
 
 const schema = z.object({
   bookingId: z.string().uuid(),
@@ -53,7 +49,7 @@ export async function POST(request: Request) {
     // Process Stripe refund if payment exists
     if (booking.payment_intent_id) {
       try {
-        await stripe.refunds.create({
+        await getStripe().refunds.create({
           payment_intent: booking.payment_intent_id,
           reason: "requested_by_customer",
         });
