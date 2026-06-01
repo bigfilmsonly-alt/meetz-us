@@ -11,7 +11,7 @@ export function Card({
   href,
   padding = true,
 }: CardProps) {
-  const base = `rounded-[18px] border border-line-soft bg-surf/80 backdrop-blur-sm transition-all duration-300 hover:border-line hover:bg-surf-2/60 ${padding ? "p-5" : ""} ${className}`;
+  const base = `card-luxe ${padding ? "p-6" : ""} ${className}`;
 
   if (href) {
     return (

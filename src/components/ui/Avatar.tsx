@@ -20,11 +20,15 @@ export function Avatar({
 
   return (
     <div
-      className={`flex items-center justify-center rounded-full font-display font-semibold text-cream/90 shadow-lg ${sizeClasses[size]} ${className}`}
+      className={`relative flex items-center justify-center rounded-full font-display font-semibold text-cream/90 ${sizeClasses[size]} ${className}`}
       style={{ background: gradient }}
       aria-hidden="true"
     >
-      {initials}
+      {/* Inner highlight */}
+      <div className="absolute inset-0 rounded-full bg-gradient-to-br from-white/10 via-transparent to-black/20" />
+      {/* Gold ring */}
+      <div className="absolute inset-[-2px] rounded-full border border-gold/20" />
+      <span className="relative z-10">{initials}</span>
     </div>
   );
 }
