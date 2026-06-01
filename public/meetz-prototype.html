@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>meetz. — Prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --noir:#0B0908;--noir-2:#13100D;--surf:#181410;--surf-2:#1F1A14;--surf-3:#241E17;
+  --line:rgba(201,162,75,.16);--line-soft:rgba(244,236,224,.08);
+  --gold:#C9A24B;--gold-bright:#E8CE94;--gold-deep:#A07C2E;
+  --cream:#F4ECDE;--cream-2:#E8DECB;--dim:#A2937A;--dim-2:#6E6353;
+  --grad-gold:linear-gradient(135deg,#E8CE94,#C9A24B 55%,#9C7726);
+  --green:#7FB58A;--red:#D4655A;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#060504;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:'Jost',sans-serif;overflow:hidden;}
+/* Grain */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:99999;opacity:.04;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:256px 256px;}
+
+/* Device */
+#device{width:390px;height:844px;border-radius:56px;background:var(--noir);position:relative;overflow:hidden;
+  box-shadow:0 0 0 2px rgba(201,162,75,.08),0 0 0 8px #111,0 0 0 9px rgba(201,162,75,.06),0 60px 120px rgba(0,0,0,.7);
+  flex-shrink:0;}
+@media(max-height:860px){#device{transform:scale(.85);transform-origin:center center;}}
+@media(max-width:400px){#device{width:100vw;height:100vh;border-radius:0;box-shadow:none;}}
+
+/* Status bar */
+#statusbar{position:absolute;top:0;left:0;right:0;height:54px;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:14px 28px 0;color:var(--cream);font-size:12px;font-weight:600;}
+#statusbar .time{font-variant-numeric:tabular-nums;}
+#statusbar .icons{display:flex;gap:5px;align-items:center;}
+#statusbar .icons svg{width:16px;height:16px;}
+
+/* Dynamic Island */
+#island{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:126px;height:36px;background:#000;border-radius:20px;z-index:101;}
+
+/* Home indicator */
+#homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;background:rgba(244,236,224,.2);border-radius:3px;z-index:100;}
+
+/* Screen */
+#screen{position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden;}
+#scroll{position:absolute;top:54px;left:0;right:0;bottom:82px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scroll-behavior:smooth;}
+#scroll::-webkit-scrollbar{display:none;}
+
+/* Tab bar */
+#tabbar{position:absolute;bottom:0;left:0;right:0;height:82px;background:rgba(11,9,8,.92);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-top:1px solid var(--line-soft);z-index:50;display:flex;align-items:flex-start;justify-content:space-around;padding-top:10px;}
+.tab-btn{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:var(--dim-2);font-size:10px;font-family:'Jost',sans-serif;letter-spacing:.04em;cursor:pointer;padding:4px 8px;transition:color .2s;}
+.tab-btn.active{color:var(--gold);}
+.tab-btn svg{width:24px;height:24px;transition:color .2s;}
+.tab-btn.active svg{color:var(--gold);}
+
+/* Tab screens */
+.tabscreen{display:none;padding:0 20px 20px;}
+.tabscreen.active{display:block;}
+
+/* Pushed screens */
+#stack{position:absolute;top:0;left:0;right:0;bottom:0;z-index:60;pointer-events:none;}
+.pushed{position:absolute;top:0;left:0;right:0;bottom:0;background:var(--noir);transform:translateX(100%);transition:transform .35s cubic-bezier(.32,1,.23,1);pointer-events:auto;overflow:hidden;}
+.pushed.in{transform:translateX(0);}
+.pushed .pushed-scroll{position:absolute;top:54px;left:0;right:0;bottom:0;overflow-y:auto;padding:0 20px 100px;-webkit-overflow-scrolling:touch;}
+.pushed .pushed-scroll::-webkit-scrollbar{display:none;}
+
+/* Sheet + scrim */
+#scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .3s;z-index:70;}
+#scrim.open{opacity:1;pointer-events:auto;}
+#sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surf);border-radius:24px 24px 0 0;transform:translateY(100%);transition:transform .4s cubic-bezier(.32,1,.23,1);z-index:71;max-height:85%;overflow-y:auto;padding:0 20px 40px;}
+#sheet::-webkit-scrollbar{display:none;}
+#sheet.open{transform:translateY(0);}
+#sheet .handle{width:36px;height:4px;background:var(--dim-2);border-radius:2px;margin:12px auto 20px;}
+
+/* Toast */
+#toast{position:absolute;bottom:100px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--surf-2);border:1px solid var(--line);color:var(--cream);font-size:13px;padding:10px 24px;border-radius:100px;opacity:0;transition:all .3s;z-index:80;white-space:nowrap;pointer-events:none;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* Overlay (auth) */
+#overlay{position:absolute;inset:0;background:var(--noir);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s;padding:40px 30px;}
+#overlay.hide{opacity:0;pointer-events:none;}
+
+/* Typography */
+.font-display{font-family:'Cormorant Garamond',serif;}
+.font-body{font-family:'Jost',sans-serif;}
+.text-gold{color:var(--gold);}
+.text-cream{color:var(--cream);}
+.text-dim{color:var(--dim);}
+.text-dim-2{color:var(--dim-2);}
+.kicker{font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--dim-2);}
+
+/* Gradient text */
+.grad-text{background:var(--grad-gold);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+
+/* Verified badge */
+.badge{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--grad-gold);flex-shrink:0;}
+.badge svg{width:10px;height:10px;stroke:#0B0908;stroke-width:3;fill:none;}
+.badge-lg{width:22px;height:22px;}
+.badge-lg svg{width:13px;height:13px;}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-family:'Jost',sans-serif;font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;border:none;cursor:pointer;transition:all .2s;border-radius:12px;white-space:nowrap;}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:var(--grad-gold);color:var(--noir);padding:13px 28px;}
+.btn-primary:hover{filter:brightness(1.1);}
+.btn-ghost{background:transparent;color:var(--cream);border:1px solid var(--line);padding:12px 26px;}
+.btn-sm{padding:9px 18px;font-size:11px;border-radius:10px;}
+.btn-full{width:100%;}
+
+/* Cards */
+.card{background:linear-gradient(165deg,rgba(24,20,16,.7),rgba(11,9,8,.9));border:1px solid rgba(244,236,224,.06);border-radius:18px;overflow:hidden;transition:all .3s;}
+.card:active{transform:scale(.985);border-color:var(--line);}
+
+/* Rule */
+.rule{height:1px;background:linear-gradient(90deg,transparent,rgba(201,162,75,.2) 30%,rgba(201,162,75,.2) 70%,transparent);margin:20px 0;}
+
+/* Avatar */
+.avatar{display:flex;align-items:center;justify-content:center;border-radius:50%;font-family:'Cormorant Garamond',serif;font-weight:600;color:rgba(244,236,224,.85);position:relative;flex-shrink:0;}
+.avatar::after{content:'';position:absolute;inset:-2px;border-radius:50%;border:1px solid rgba(201,162,75,.15);}
+
+/* Chip */
+.chip{display:inline-flex;align-items:center;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:500;letter-spacing:.03em;border:1px solid var(--line-soft);color:var(--dim);background:rgba(31,26,20,.4);cursor:pointer;transition:all .2s;white-space:nowrap;}
+.chip.active{background:rgba(201,162,75,.1);color:var(--gold);border-color:rgba(201,162,75,.25);}
+
+/* Trust chip */
+.trust-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 16px;border-radius:100px;border:1px solid rgba(201,162,75,.08);background:linear-gradient(135deg,rgba(24,20,16,.5),rgba(11,9,8,.7));backdrop-filter:blur(12px);font-size:11px;color:var(--dim);font-weight:500;}
+
+/* Stars */
+.stars{display:flex;gap:2px;}
+.stars .star{width:14px;height:14px;color:var(--gold);}
+.stars .star.empty{color:var(--dim-2);opacity:.3;}
+
+/* Input */
+.input{width:100%;background:var(--surf);border:1px solid var(--line-soft);border-radius:12px;padding:13px 16px;color:var(--cream);font-family:'Jost',sans-serif;font-size:14px;outline:none;transition:border-color .2s;}
+.input:focus{border-color:rgba(201,162,75,.3);}
+.input::placeholder{color:var(--dim-2);}
+
+/* Misc */
+.flex{display:flex;}.flex-col{flex-direction:column;}.items-center{align-items:center;}.justify-between{justify-content:space-between;}.justify-center{justify-content:center;}.gap-2{gap:8px;}.gap-3{gap:12px;}.gap-4{gap:16px;}.gap-1{gap:4px;}.text-center{text-align:center;}.w-full{width:100%;}.mt-1{margin-top:4px;}.mt-2{margin-top:8px;}.mt-3{margin-top:12px;}.mt-4{margin-top:16px;}.mt-5{margin-top:20px;}.mt-6{margin-top:24px;}.mb-1{margin-top:4px;}.mb-2{margin-bottom:8px;}.mb-3{margin-bottom:12px;}.mb-4{margin-bottom:16px;}.mb-5{margin-bottom:20px;}.mb-6{margin-bottom:24px;}.p-4{padding:16px;}.p-5{padding:20px;}.pt-2{padding-top:8px;}.line-clamp-2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.scroll-x{display:flex;overflow-x:auto;gap:12px;padding-bottom:4px;scroll-snap-type:x mandatory;}
+.scroll-x::-webkit-scrollbar{display:none;}
+.scroll-x>*{scroll-snap-align:start;flex-shrink:0;}
+</style>
+</head>
+<body>
+
+<div id="device">
+  <!-- Status bar -->
+  <div id="statusbar">
+    <span class="time">9:41</span>
+    <span class="icons">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 11h2v4H1zm4-3h2v7H5zm4-3h2v10H9zm4-4h2v14h-2z"/></svg>
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 3C4.5 3 1.6 5 0 8c1.6 3 4.5 5 8 5s6.4-2 8-5c-1.6-3-4.5-5-8-5zm0 8.5C5.8 11.5 4 9.9 4 8s1.8-3.5 4-3.5S12 6.1 12 8s-1.8 3.5-4 3.5z"/></svg>
+      <svg viewBox="0 0 20 12" fill="currentColor"><rect x="0" y="1" width="16" height="10" rx="2" stroke="currentColor" stroke-width="1" fill="none"/><rect x="2" y="3" width="11" height="6" rx="1"/><path d="M18 4v4a2 2 0 000-4z"/></svg>
+    </span>
+  </div>
+  <div id="island"></div>
+
+  <div id="screen">
+    <div id="scroll"></div>
+    <div id="tabbar"></div>
+    <div id="stack"></div>
+    <div id="scrim" onclick="closeSheet()"></div>
+    <div id="sheet"></div>
+    <div id="toast"></div>
+  </div>
+
+  <div id="homebar"></div>
+
+  <!-- Auth overlay -->
+  <div id="overlay">
+    <div id="overlay-content" style="width:100%;text-align:center;"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let MODE = 'fan';
+let screenStack = [];
+let currentTab = '';
+let notifUnread = true;
+let savedCreators = new Set();
+let fanBookings = [];
+let creatorRequests = [];
+let messages = {};
+let callTimer = null;
+
+// ============================================================
+// DATA
+// ============================================================
+const CREATORS = [
+  {id:'c1',name:'Léonie Archambeau',role:'Architect & Spatial Designer',city:'Paris',cat:'Architecture',tag:'The architect who designs feelings, not rooms.',quote:'"Space is the first luxury."',bio:'Three decades of shaping how the world\'s most discerning live. Former director at a legendary Parisian atelier, now building private residences that blur the line between art and shelter.',grad:'linear-gradient(135deg,#2D1B0E,#4A2E1A 50%,#1A0F08)',initials:'LA',rating:4.9,reviews:47,response:12,stats:{calls:184,rate:'92%',repeat:'68%'},offerings:[{fmt:'video',dur:30,price:2400},{fmt:'voice',dur:15,price:1200}],revs:[{name:'Thomas R.',ini:'TR',stars:5,text:'An extraordinary mind. She reshaped my entire vision for the house in thirty minutes.'},{name:'Isabelle M.',ini:'IM',stars:5,text:'Worth every cent. Léonie sees what nobody else can.'}]},
+  {id:'c2',name:'Marcus Hale',role:'Couturier & Creative Director',city:'Milan',cat:'Couture',tag:'The hand behind fashion\'s most whispered-about moments.',quote:'"Elegance is refusal."',bio:'Former head of a storied fashion house. His private clients include heads of state and artists who\'d rather not be named. A conversation about taste, craft, and the courage to be understated.',grad:'linear-gradient(135deg,#1A1A2E,#16213E 50%,#0F3460)',initials:'MH',rating:4.8,reviews:62,response:25,stats:{calls:231,rate:'88%',repeat:'71%'},offerings:[{fmt:'video',dur:30,price:3200},{fmt:'voice',dur:15,price:1800},{fmt:'video',dur:60,price:5000}],revs:[{name:'Chiara V.',ini:'CV',stars:5,text:'Marcus has an eye that cannot be taught. He changed how I dress and how I think.'},{name:'David L.',ini:'DL',stars:4,text:'Incredibly generous with his knowledge. The hour flew by.'}]},
+  {id:'c3',name:'Aria Chen',role:'Concert Pianist & Composer',city:'London',cat:'Music',tag:'A voice that fills concert halls and private rooms alike.',quote:'"Music is the silence between the notes."',bio:'Grammy-nominated, conservatory-trained, and utterly approachable. Aria speaks about performance, creative discipline, and the emotional architecture of sound with rare candor.',grad:'linear-gradient(135deg,#2D0A0A,#4A1A1A 50%,#1A0808)',initials:'AC',rating:5.0,reviews:38,response:8,stats:{calls:142,rate:'96%',repeat:'74%'},offerings:[{fmt:'video',dur:30,price:1800},{fmt:'voice',dur:15,price:900}],revs:[{name:'Sophie K.',ini:'SK',stars:5,text:'Aria broke down a Chopin nocturne for me in ways I\'d never considered. Magical.'},{name:'James W.',ini:'JW',stars:5,text:'The most memorable thirty minutes of my year.'}]},
+  {id:'c4',name:'Kai Tanaka',role:'Michelin-Starred Chef & Author',city:'Tokyo',cat:'Gastronomy',tag:'The chef who turned Japanese simplicity into a global language.',quote:'"A great dish is a conversation between the cook and the ingredient."',bio:'Two Michelin stars, three best-selling books, and a philosophy that the best food is the simplest food made with extraordinary care. Kai demystifies haute cuisine with warmth and humor.',grad:'linear-gradient(135deg,#1B0E2D,#2E1A4A 50%,#0F081A)',initials:'KT',rating:4.9,reviews:53,response:18,stats:{calls:197,rate:'90%',repeat:'65%'},offerings:[{fmt:'video',dur:30,price:2200},{fmt:'voice',dur:15,price:1100}],revs:[{name:'Priya S.',ini:'PS',stars:5,text:'Chef Kai walked me through plating techniques that elevated my entire approach.'}]},
+  {id:'c5',name:'Nina Voss',role:'Olympic Fencer & Performance Coach',city:'Berlin',cat:'Sport',tag:'From Olympic gold to the science of peak performance.',quote:'"The bout is won in the mind, long before the blade touches."',bio:'Gold medalist, world champion, and now one of the most sought-after performance coaches in Europe. Nina speaks about discipline, fear, and the art of competing at the highest level.',grad:'linear-gradient(135deg,#0A2D1B,#1A4A2E 50%,#081A0F)',initials:'NV',rating:4.7,reviews:71,response:15,stats:{calls:263,rate:'85%',repeat:'59%'},offerings:[{fmt:'video',dur:30,price:1600},{fmt:'voice',dur:15,price:900}],revs:[{name:'Derek P.',ini:'DP',stars:5,text:'Nina\'s advice on mental toughness changed how I approach competition.'}]},
+  {id:'c6',name:'Elena Moretti',role:'Filmmaker & Visual Poet',city:'Rome',cat:'Cinema',tag:'The director who sees what the rest of us only feel.',quote:'"Cinema is truth twenty-four times a second."',bio:'Her films have premiered at Cannes and Venice. A private conversation about storytelling, visual language, and the courage to make deeply personal work in a commercial world.',grad:'linear-gradient(135deg,#2D1B1B,#4A2E2E 50%,#1A0F0F)',initials:'EM',rating:4.8,reviews:29,response:30,stats:{calls:98,rate:'94%',repeat:'72%'},offerings:[{fmt:'video',dur:30,price:2800},{fmt:'voice',dur:15,price:1500}],revs:[{name:'Ryan K.',ini:'RK',stars:5,text:'Elena reviewed my short film and gave the most constructive feedback I\'ve ever received.'}]},
+  {id:'c7',name:'Ines Durand',role:'Contemporary Artist & Curator',city:'New York',cat:'Art',tag:'Where concept meets craft, and galleries meet the soul.',quote:'"Art doesn\'t explain — it reveals."',bio:'Exhibited across three continents, now curating emerging talent while maintaining her own practice. Ines talks about the art world with refreshing honesty and infectious passion.',grad:'linear-gradient(135deg,#2D0A1B,#4A1A2E 50%,#1A080F)',initials:'ID',rating:4.9,reviews:34,response:20,stats:{calls:112,rate:'91%',repeat:'66%'},offerings:[{fmt:'video',dur:30,price:2000},{fmt:'voice',dur:15,price:1000}],revs:[{name:'Maria V.',ini:'MV',stars:5,text:'Ines reviewed my portfolio and gave me the push I needed.'}]},
+  {id:'c8',name:'Jordan Hayes',role:'Wellness Architect & Breathwork Guide',city:'Los Angeles',cat:'Wellness',tag:'The breath is the bridge between body and mind.',quote:'"Stillness is not the absence of movement — it\'s the presence of everything."',bio:'A decade bridging ancient breathwork with modern neuroscience. Jordan guides high-performers, founders, and anyone seeking clarity through the most fundamental act: breathing.',grad:'linear-gradient(135deg,#0A2D2D,#1A4A4A 50%,#081A1A)',initials:'JH',rating:5.0,reviews:44,response:10,stats:{calls:156,rate:'97%',repeat:'80%'},offerings:[{fmt:'video',dur:30,price:1400},{fmt:'voice',dur:15,price:800}],revs:[{name:'Hannah B.',ini:'HB',stars:5,text:'Jordan\'s session was transformative. I\'ve been sleeping better since our call.'}]}
+];
+
+const FANS = [
+  {name:'Alexander W.',ini:'AW',grad:'linear-gradient(135deg,#1A2D0A,#2E4A1A)'},
+  {name:'Camille D.',ini:'CD',grad:'linear-gradient(135deg,#0A1A2D,#1A2E4A)'},
+  {name:'Sebastian F.',ini:'SF',grad:'linear-gradient(135deg,#2D2D0A,#4A4A1A)'},
+];
+
+const CATEGORIES = ['All','Architecture','Couture','Music','Gastronomy','Sport','Cinema','Art','Wellness'];
+
+function fmt$(cents){ return '$'+cents.toLocaleString(); }
+function minPrice(c){ return Math.min(...c.offerings.map(o=>o.price)); }
+function badgeHTML(lg){ return `<span class="badge${lg?' badge-lg':''}"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`; }
+function avatarHTML(grad,ini,size){
+  const s = size||40;
+  const fs = s < 30 ? 10 : s < 50 ? 14 : s < 70 ? 20 : 28;
+  return `<div class="avatar" style="width:${s}px;height:${s}px;background:${grad};font-size:${fs}px;">${ini}</div>`;
+}
+function starsHTML(n,size){
+  const s = size||14;
+  let h = '<div class="stars">';
+  for(let i=1;i<=5;i++) h += `<svg class="star${i>n?' empty':''}" width="${s}" height="${s}" viewBox="0 0 20 20" fill="currentColor"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`;
+  h += '</div>';
+  return h;
+}
+
+// ============================================================
+// NAV ENGINE
+// ============================================================
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+
+function switchTab(name){
+  // Pop all pushed screens
+  while(screenStack.length) popScreenSilent();
+  closeSheet();
+  currentTab = name;
+  $$('.tabscreen').forEach(t=>t.classList.remove('active'));
+  const el = $(`#tab-${name}`);
+  if(el) el.classList.add('active');
+  $$('.tab-btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.tab===name);
+  });
+  $('#scroll').scrollTop = 0;
+}
+
+function pushScreen(html, onMount){
+  const div = document.createElement('div');
+  div.className = 'pushed';
+  div.innerHTML = `<div class="pushed-scroll">${html}</div>`;
+  $('#stack').appendChild(div);
+  screenStack.push(div);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>div.classList.add('in')));
+  if(onMount) setTimeout(()=>onMount(div),50);
+  return div;
+}
+
+function popScreen(){
+  if(!screenStack.length) return;
+  const div = screenStack.pop();
+  if(div._cleanup) div._cleanup();
+  div.classList.remove('in');
+  setTimeout(()=>div.remove(),400);
+}
+function popScreenSilent(){
+  if(!screenStack.length) return;
+  const div = screenStack.pop();
+  if(div._cleanup) div._cleanup();
+  div.remove();
+}
+
+function openSheet(html){
+  $('#sheet').innerHTML = `<div class="handle"></div>${html}`;
+  $('#sheet').classList.add('open');
+  $('#scrim').classList.add('open');
+  $('#tabbar').style.display='none';
+}
+function closeSheet(){
+  $('#sheet').classList.remove('open');
+  $('#scrim').classList.remove('open');
+  setTimeout(()=>{ $('#sheet').innerHTML=''; $('#tabbar').style.display=''; },400);
+}
+
+function toast(msg){
+  const t=$('#toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ============================================================
+// AUTH OVERLAY
+// ============================================================
+function showOverlay(step){
+  const o=$('#overlay');
+  o.classList.remove('hide');
+  const c=$('#overlay-content');
+
+  if(step==='welcome'){
+    c.innerHTML=`
+      <div style="margin-bottom:60px;">
+        <div class="font-display grad-text" style="font-size:52px;font-weight:700;font-style:italic;letter-spacing:-.02em;">meetz.</div>
+        <p style="color:var(--dim);font-size:14px;margin-top:12px;font-style:italic;font-family:'Cormorant Garamond',serif;font-size:18px;">An audience with the extraordinary</p>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="showOverlay('onboard')" style="margin-bottom:12px;">Get Started</button>
+      <button class="btn btn-ghost btn-full" onclick="showOverlay('signin')">Sign In</button>
+      <div style="margin-top:40px;">
+        <div class="flex items-center justify-center gap-3" style="flex-wrap:wrap;">
+          <span class="trust-chip"><span style="color:var(--gold);">&#9679;</span> Verified</span>
+          <span class="trust-chip"><span style="color:var(--gold);">&#9679;</span> Private</span>
+          <span class="trust-chip"><span style="color:var(--gold);">&#9679;</span> No Explicit Content</span>
+        </div>
+      </div>`;
+  }
+
+  if(step==='onboard'){
+    const slides=[
+      {t:'Discover',d:'Browse verified creators across music, film, sport, business, and more.'},
+      {t:'Book',d:'Choose voice or video, pick a time, pay securely. Refund-protected.'},
+      {t:'Connect',d:'Join your private call. Recorded for safety, never shared.'},
+    ];
+    let idx=0;
+    const render=()=>{
+      c.innerHTML=`
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;">
+          <div style="width:80px;height:80px;border-radius:20px;background:rgba(201,162,75,.08);border:1px solid rgba(201,162,75,.12);display:flex;align-items:center;justify-content:center;margin-bottom:32px;">
+            <span class="font-display" style="font-size:36px;color:var(--gold);font-weight:300;">0${idx+1}</span>
+          </div>
+          <h2 class="font-display" style="font-size:32px;color:var(--cream);font-weight:600;margin-bottom:10px;">${slides[idx].t}</h2>
+          <p style="color:var(--dim);font-size:14px;line-height:1.6;max-width:280px;">${slides[idx].d}</p>
+          <div class="flex gap-2" style="margin-top:32px;">
+            ${slides.map((_,i)=>`<div style="width:${i===idx?24:8}px;height:4px;border-radius:2px;background:${i===idx?'var(--gold)':'var(--dim-2)'};transition:all .3s;"></div>`).join('')}
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="${idx<2?`showOnboardNext()`:'showOverlay(\'role\')'}" style="margin-top:40px;">${idx<2?'Next':'Choose Your Role'}</button>`;
+    };
+    render();
+    window.showOnboardNext=()=>{idx++;render();};
+  }
+
+  if(step==='role'){
+    c.innerHTML=`
+      <p class="kicker mb-4">How will you join?</p>
+      <h2 class="font-display" style="font-size:28px;color:var(--cream);font-weight:600;margin-bottom:24px;">Choose Your Experience</h2>
+      <div class="flex flex-col gap-3 w-full">
+        ${[
+          {mode:'fan',icon:'&#9734;',title:'As a Fan',desc:'Discover, book, and connect with extraordinary people.'},
+          {mode:'creator',icon:'&#9733;',title:'As a Creator',desc:'Share your time, set your rates, earn on your schedule.'},
+          {mode:'agency',icon:'&#9830;',title:'As an Agency',desc:'Manage a roster of creators, track revenue, optimize splits.'},
+        ].map(r=>`
+          <button class="card p-4 flex items-center gap-3 w-full" style="text-align:left;cursor:pointer;border:1px solid var(--line-soft);" onclick="enterMode('${r.mode}')">
+            <div style="width:44px;height:44px;border-radius:14px;background:rgba(201,162,75,.08);border:1px solid rgba(201,162,75,.12);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--gold);flex-shrink:0;">${r.icon}</div>
+            <div><div style="font-size:15px;font-weight:600;color:var(--cream);">${r.title}</div><div style="font-size:12px;color:var(--dim);margin-top:2px;">${r.desc}</div></div>
+          </button>
+        `).join('')}
+      </div>`;
+  }
+
+  if(step==='signin'){
+    c.innerHTML=`
+      <div class="font-display grad-text" style="font-size:36px;font-weight:700;font-style:italic;margin-bottom:32px;">meetz.</div>
+      <div class="w-full flex flex-col gap-3">
+        <input class="input" placeholder="Email" type="email">
+        <input class="input" placeholder="Password" type="password">
+        <button class="btn btn-primary btn-full mt-3" onclick="showOverlay('role')">Sign In</button>
+        <button class="btn btn-ghost btn-full" onclick="showOverlay('welcome')">Back</button>
+      </div>`;
+  }
+}
+
+function enterMode(mode){
+  MODE = mode;
+  $('#overlay').classList.add('hide');
+  initMode();
+}
+
+// ============================================================
+// MODE INIT
+// ============================================================
+function initMode(){
+  renderTabBar(MODE);
+  renderScreens(MODE);
+  if(MODE==='fan') switchTab('salon');
+  if(MODE==='creator') switchTab('studio');
+  if(MODE==='agency') switchTab('overview');
+}
+
+function renderTabBar(mode){
+  const tabs = {
+    fan:[
+      {id:'salon',label:'Salon',icon:'M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z'},
+      {id:'explore',label:'Explore',icon:'M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z'},
+      {id:'calls',label:'Calls',icon:'M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z'},
+      {id:'messages',label:'Messages',icon:'M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z'},
+      {id:'you',label:'You',icon:'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z'},
+    ],
+    creator:[
+      {id:'studio',label:'Studio',icon:'M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5'},
+      {id:'requests',label:'Requests',icon:'M2.25 13.5h3.86a2.25 2.25 0 012.012 1.244l.256.512a2.25 2.25 0 002.013 1.244h3.218a2.25 2.25 0 002.013-1.244l.256-.512a2.25 2.25 0 012.013-1.244h3.859'},
+      {id:'calendar',label:'Calendar',icon:'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5'},
+      {id:'cmessages',label:'Messages',icon:'M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z'},
+      {id:'cprofile',label:'Profile',icon:'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z'},
+    ],
+    agency:[
+      {id:'overview',label:'Overview',icon:'M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5'},
+      {id:'roster',label:'Roster',icon:'M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z'},
+      {id:'abookings',label:'Bookings',icon:'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5'},
+      {id:'revenue',label:'Revenue',icon:'M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z'},
+      {id:'asettings',label:'Agency',icon:'M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z'},
+    ]
+  };
+
+  const t = tabs[mode];
+  $('#tabbar').innerHTML = t.map(tab=>`
+    <button class="tab-btn" data-tab="${tab.id}" onclick="switchTab('${tab.id}')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${tab.icon}"/></svg>
+      ${tab.label}
+    </button>`).join('');
+}
+
+// ============================================================
+// RENDER SCREENS (abbreviated — key screens for each role)
+// ============================================================
+function renderScreens(mode){
+  const scroll = $('#scroll');
+  scroll.innerHTML = '';
+
+  if(mode==='fan') renderFan(scroll);
+  if(mode==='creator') renderCreator(scroll);
+  if(mode==='agency') renderAgency(scroll);
+}
+
+function creatorCardHTML(c, wide){
+  const w = wide ? 'width:100%;max-width:none;' : 'width:200px;';
+  return `
+    <div class="card" style="${w}cursor:pointer;padding:16px;" onclick="openCreatorProfile('${c.id}')">
+      <div class="text-center">
+        <div style="display:flex;justify-content:center;margin-bottom:10px;">${avatarHTML(c.grad,c.initials,56)}</div>
+        <div class="flex items-center justify-center gap-1" style="margin-bottom:4px;">
+          <span style="font-size:15px;font-weight:600;color:var(--cream);">${c.name.split(' ')[0]}</span>
+          ${badgeHTML()}
+        </div>
+        <div style="font-size:11px;color:var(--dim);line-clamp-2;margin-bottom:8px;">${c.role}</div>
+        <div style="font-size:11px;color:var(--dim-2);margin-bottom:10px;">${c.cat} · ${c.city}</div>
+        <div class="flex items-center justify-between" style="padding-top:10px;border-top:1px solid rgba(201,162,75,.06);">
+          <div class="flex items-center gap-1">
+            ${starsHTML(Math.floor(c.rating),12)}
+            <span style="font-size:11px;color:var(--cream);margin-left:2px;">${c.rating}</span>
+          </div>
+          <span style="font-size:11px;font-weight:600;color:var(--gold);">from ${fmt$(minPrice(c))}</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ============================================================
+// FAN SCREENS
+// ============================================================
+function renderFan(scroll){
+  // Salon
+  scroll.innerHTML += `<div class="tabscreen" id="tab-salon">
+    <div class="flex items-center justify-between mb-5" style="padding-top:4px;">
+      <span class="font-display grad-text" style="font-size:24px;font-weight:700;font-style:italic;">meetz.</span>
+      <div class="flex items-center gap-3">
+        <div style="position:relative;cursor:pointer;" onclick="notifUnread=false;this.querySelector('.dot').style.display='none';toast('No new notifications');">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="1.5"><path d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="dot" style="position:absolute;top:-1px;right:-1px;width:8px;height:8px;background:var(--gold);border-radius:50%;${notifUnread?'':'display:none;'}"></div>
+        </div>
+        ${avatarHTML('linear-gradient(135deg,#2D1B0E,#3A2515)','+',32)}
+      </div>
+    </div>
+
+    <div class="card p-5 mb-5" style="background:linear-gradient(135deg,rgba(201,162,75,.06),rgba(11,9,8,.95));">
+      <p class="font-display" style="font-size:24px;font-weight:500;font-style:italic;color:var(--cream);line-height:1.3;">Talk to the people you've only dreamed of meeting</p>
+      <div class="flex gap-2 mt-3" style="flex-wrap:wrap;">
+        <span class="trust-chip" style="font-size:10px;">Verified ${badgeHTML()}</span>
+        <span class="trust-chip" style="font-size:10px;">Private</span>
+        <span class="trust-chip" style="font-size:10px;">Refund-Protected</span>
+      </div>
+    </div>
+
+    <p class="kicker mb-3">Spotlight</p>
+    ${creatorCardHTML(CREATORS[1], true)}
+
+    <p class="kicker mt-5 mb-3">The House Selects</p>
+    <div class="scroll-x">${CREATORS.slice(0,4).map(c=>creatorCardHTML(c)).join('')}</div>
+
+    <p class="kicker mt-5 mb-3">Newly Verified</p>
+    ${CREATORS.slice(4).map(c=>`
+      <div class="card flex items-center gap-3 p-4 mb-2" style="cursor:pointer;" onclick="openCreatorProfile('${c.id}')">
+        ${avatarHTML(c.grad,c.initials,44)}
+        <div style="flex:1;min-width:0;">
+          <div class="flex items-center gap-1"><span style="font-size:14px;font-weight:600;color:var(--cream);">${c.name}</span>${badgeHTML()}</div>
+          <div style="font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.role}</div>
+        </div>
+        <span style="font-size:12px;font-weight:600;color:var(--gold);">${fmt$(minPrice(c))}</span>
+      </div>
+    `).join('')}
+  </div>`;
+
+  // Explore
+  scroll.innerHTML += `<div class="tabscreen" id="tab-explore">
+    <p class="kicker mb-2" style="padding-top:4px;">Discover</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Explore</h2>
+    <input class="input mb-3" placeholder="Search creators..." id="exploreSearch" oninput="filterExplore()">
+    <div class="scroll-x mb-4" id="catChips">
+      ${CATEGORIES.map((c,i)=>`<span class="chip ${i===0?'active':''}" onclick="pickCat(this,'${c}')">${c}</span>`).join('')}
+    </div>
+    <div id="exploreGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"></div>
+  </div>`;
+
+  // Calls
+  scroll.innerHTML += `<div class="tabscreen" id="tab-calls">
+    <p class="kicker mb-2" style="padding-top:4px;">Your Schedule</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Calls</h2>
+    <div id="callsList"></div>
+  </div>`;
+
+  // Messages
+  scroll.innerHTML += `<div class="tabscreen" id="tab-messages">
+    <p class="kicker mb-2" style="padding-top:4px;">Conversations</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Messages</h2>
+    <div style="text-align:center;padding:40px 0;color:var(--dim-2);font-size:13px;">No messages yet. Start a conversation from a creator's profile.</div>
+  </div>`;
+
+  // You
+  scroll.innerHTML += `<div class="tabscreen" id="tab-you">
+    <div class="text-center" style="padding-top:8px;margin-bottom:24px;">
+      ${avatarHTML('linear-gradient(135deg,#2D1B0E,#3A2515)','+',64)}
+      <div style="font-size:18px;font-weight:600;color:var(--cream);margin-top:10px;">You</div>
+      <div style="font-size:12px;color:var(--dim);">Verified Member</div>
+    </div>
+    <div class="card p-4 mb-4" style="background:linear-gradient(135deg,rgba(201,162,75,.06),rgba(11,9,8,.95));">
+      <div class="flex items-center gap-2 mb-1"><span style="font-size:13px;font-weight:600;color:var(--gold);">Refer a friend</span></div>
+      <div style="font-size:12px;color:var(--dim);">Give $25, get $25 for every friend who books their first call.</div>
+    </div>
+    ${['Wallet & Credits','Saved Creators','Become a Creator','Payment','Help & FAQ','Privacy','Settings'].map(item=>`
+      <div class="flex items-center justify-between p-4" style="border-bottom:1px solid var(--line-soft);cursor:pointer;" onclick="${item==='Become a Creator'?"showOverlay('role')":item==='Saved Creators'?"toast('No saved creators yet')":"toast('"+item+"')"}">
+        <span style="font-size:14px;color:var(--cream);">${item}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--dim-2)" stroke-width="1.5"><path d="M8.25 4.5l7.5 7.5-7.5 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    `).join('')}
+    <button class="btn btn-ghost btn-full mt-5" onclick="showOverlay('role')">Switch Experience</button>
+    <button class="btn btn-ghost btn-full mt-2" onclick="showOverlay('welcome')" style="color:var(--dim-2);border-color:var(--line-soft);">Sign Out</button>
+  </div>`;
+
+  // Init explore grid
+  setTimeout(()=>filterExplore(),10);
+  renderCallsList();
+}
+
+let activeCat = 'All';
+function pickCat(el,cat){
+  activeCat=cat;
+  $$('#catChips .chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  filterExplore();
+}
+function filterExplore(){
+  const q = ($('#exploreSearch')?.value||'').toLowerCase();
+  const grid = $('#exploreGrid');
+  if(!grid) return;
+  let filtered = CREATORS;
+  if(activeCat!=='All') filtered = filtered.filter(c=>c.cat===activeCat);
+  if(q) filtered = filtered.filter(c=>c.name.toLowerCase().includes(q)||c.role.toLowerCase().includes(q)||c.cat.toLowerCase().includes(q));
+  grid.innerHTML = filtered.length ? filtered.map(c=>creatorCardHTML(c)).join('') : '<div style="grid-column:span 2;text-align:center;padding:40px 0;color:var(--dim-2);font-size:13px;">No creators found</div>';
+}
+
+function renderCallsList(){
+  const el=$('#callsList');
+  if(!el) return;
+  if(!fanBookings.length){
+    el.innerHTML='<div style="text-align:center;padding:40px 0;color:var(--dim-2);font-size:13px;">No upcoming calls. Browse creators and book your first call.</div>';
+    return;
+  }
+  el.innerHTML = fanBookings.map(b=>{
+    const c = CREATORS.find(x=>x.id===b.creatorId);
+    return `<div class="card p-4 mb-3">
+      <div class="flex items-center gap-3">
+        ${avatarHTML(c.grad,c.initials,40)}
+        <div style="flex:1;">
+          <div class="flex items-center gap-1"><span style="font-size:14px;font-weight:600;color:var(--cream);">${c.name}</span>${badgeHTML()}</div>
+          <div style="font-size:11px;color:var(--dim);">${b.fmt} · ${b.dur}min · ${b.date}</div>
+        </div>
+        <span style="font-size:13px;font-weight:600;color:var(--cream);">${fmt$(b.price)}</span>
+      </div>
+      <div class="flex gap-2 mt-3">
+        <button class="btn btn-primary btn-sm" style="flex:1;" onclick="openCallLobby('${c.id}','fan')">Join</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1;">Message</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ============================================================
+// CREATOR PROFILE (pushed)
+// ============================================================
+function openCreatorProfile(id){
+  const c = CREATORS.find(x=>x.id===id);
+  if(!c) return;
+  const saved = savedCreators.has(id);
+  pushScreen(`
+    <div style="position:relative;">
+      <div style="height:200px;background:${c.grad};border-radius:0 0 24px 24px;position:relative;">
+        <div style="position:absolute;top:16px;left:16px;cursor:pointer;" onclick="popScreen()">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--cream)" stroke-width="2"><path d="M15.75 19.5L8.25 12l7.5-7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div style="position:absolute;top:16px;right:16px;cursor:pointer;" onclick="toggleSave('${id}',this)">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="${saved?'var(--gold)':'none'}" stroke="${saved?'var(--gold)':'var(--cream)'}" stroke-width="1.5"><path d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div style="position:absolute;bottom:-36px;left:50%;transform:translateX(-50%);">
+          ${avatarHTML(c.grad,c.initials,72)}
+        </div>
+      </div>
+      <div style="padding-top:44px;" class="text-center">
+        <div class="flex items-center justify-center gap-2"><span class="font-display" style="font-size:24px;font-weight:600;color:var(--cream);">${c.name}</span>${badgeHTML(true)}</div>
+        <div style="font-size:13px;color:var(--dim);margin-top:2px;">${c.role}</div>
+        <div class="flex items-center justify-center gap-2 mt-2">
+          <span class="trust-chip" style="font-size:10px;">${c.cat}</span>
+          <span style="font-size:11px;color:var(--dim-2);">${c.city}</span>
+        </div>
+        <div class="flex items-center justify-center gap-3 mt-3" style="flex-wrap:wrap;">
+          <span class="trust-chip" style="font-size:10px;">Responds ~${c.response}m</span>
+          <span class="trust-chip" style="font-size:10px;">Next: Tomorrow</span>
+        </div>
+      </div>
+      <div style="padding:0 4px;">
+        <blockquote style="border-left:2px solid rgba(201,162,75,.3);padding-left:14px;margin:20px 0;">
+          <p class="font-display" style="font-size:18px;font-style:italic;color:var(--cream);line-height:1.4;">${c.quote}</p>
+        </blockquote>
+        <p style="font-size:13px;color:var(--dim);line-height:1.7;margin-bottom:20px;">${c.bio}</p>
+
+        <div class="flex gap-3 mb-5" style="text-align:center;">
+          <div class="card p-3" style="flex:1;"><span style="font-size:20px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">${c.stats.calls}</span><br><span style="font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;">Calls</span></div>
+          <div class="card p-3" style="flex:1;"><span style="font-size:20px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">${c.rating}</span><br><span style="font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;">Rating</span></div>
+          <div class="card p-3" style="flex:1;"><span style="font-size:20px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">${c.stats.repeat}</span><br><span style="font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;">Repeat</span></div>
+        </div>
+
+        <p class="kicker mb-3">Book a Call</p>
+        ${c.offerings.map((o,i)=>`
+          <div class="card flex items-center justify-between p-4 mb-2" style="cursor:pointer;" onclick="openBookingSheet('${c.id}',${i})">
+            <div class="flex items-center gap-3">
+              <div style="width:40px;height:40px;border-radius:12px;background:rgba(201,162,75,.08);border:1px solid rgba(201,162,75,.1);display:flex;align-items:center;justify-content:center;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.5"><path d="${o.fmt==='video'?'M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9.75a2.25 2.25 0 002.25-2.25V7.5a2.25 2.25 0 00-2.25-2.25H4.5A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z':'M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z'}" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div><div style="font-size:13px;font-weight:600;color:var(--cream);text-transform:capitalize;">${o.fmt} Call</div><div style="font-size:11px;color:var(--dim);">${o.dur} minutes</div></div>
+            </div>
+            <span style="font-size:18px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">${fmt$(o.price)}</span>
+          </div>
+        `).join('')}
+        <div style="font-size:10px;color:var(--dim-2);text-align:center;margin:8px 0 20px;">Refund protection included.</div>
+
+        <p class="kicker mb-3">Reviews</p>
+        ${c.revs.map(r=>`
+          <div class="card p-4 mb-2">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">${avatarHTML('linear-gradient(135deg,#1A1A2E,#16213E)',r.ini,28)}<span style="font-size:12px;font-weight:600;color:var(--cream);">${r.name}</span></div>
+              ${starsHTML(r.stars,12)}
+            </div>
+            <p style="font-size:12px;color:var(--dim);line-height:1.6;">${r.text}</p>
+          </div>
+        `).join('')}
+
+        <p class="kicker mt-5 mb-3">More Like ${c.name.split(' ')[0]}</p>
+        <div class="scroll-x">${CREATORS.filter(x=>x.id!==c.id&&x.cat===c.cat).concat(CREATORS.filter(x=>x.id!==c.id&&x.cat!==c.cat)).slice(0,3).map(x=>creatorCardHTML(x)).join('')}</div>
+      </div>
+    </div>
+
+    <div style="position:fixed;bottom:0;left:0;right:0;padding:12px 20px 32px;background:linear-gradient(to top,var(--noir),var(--noir) 70%,transparent);z-index:10;">
+      <div class="flex gap-2">
+        <button class="btn btn-primary" style="flex:2;" onclick="openBookingSheet('${c.id}',0)">Book a Call · From ${fmt$(minPrice(c))}</button>
+        <button class="btn btn-ghost btn-sm">Message</button>
+        <button class="btn btn-ghost btn-sm">Gift</button>
+      </div>
+    </div>
+  `);
+}
+
+function toggleSave(id,el){
+  if(savedCreators.has(id)){savedCreators.delete(id);toast('Removed from Saved');}
+  else{savedCreators.add(id);toast('Saved');}
+  const svg=el.querySelector('svg');
+  svg.setAttribute('fill',savedCreators.has(id)?'var(--gold)':'none');
+  svg.setAttribute('stroke',savedCreators.has(id)?'var(--gold)':'var(--cream)');
+}
+
+// ============================================================
+// BOOKING SHEET
+// ============================================================
+function openBookingSheet(cid,oidx){
+  const c=CREATORS.find(x=>x.id===cid);
+  const o=c.offerings[oidx];
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const times=['10:00 AM','11:30 AM','1:00 PM','2:30 PM','4:00 PM'];
+
+  openSheet(`
+    <p class="kicker mb-2">Book a Call</p>
+    <div class="flex items-center gap-3 mb-4">
+      ${avatarHTML(c.grad,c.initials,36)}
+      <div><div style="font-size:14px;font-weight:600;color:var(--cream);">${c.name}</div><div style="font-size:11px;color:var(--dim);text-transform:capitalize;">${o.fmt} · ${o.dur}min · ${fmt$(o.price)}</div></div>
+    </div>
+    <div class="rule"></div>
+    <p style="font-size:12px;font-weight:600;color:var(--cream);margin-bottom:8px;">Date</p>
+    <div class="scroll-x mb-4">${days.map((d,i)=>`<div class="chip ${i===2?'active':''}" onclick="$$('#bookDays .chip').forEach(c=>c.classList.remove('active'));this.classList.add('active');" id="bookDays" style="text-align:center;padding:8px 16px;"><div style="font-size:10px;color:var(--dim-2);">${d}</div><div style="font-size:14px;font-weight:600;color:var(--cream);">${12+i}</div></div>`).join('')}</div>
+    <p style="font-size:12px;font-weight:600;color:var(--cream);margin-bottom:8px;">Time</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:16px;" id="bookTimes">${times.map((t,i)=>`<div class="chip ${i===1?'active':''}" style="justify-content:center;" onclick="$$('#bookTimes .chip').forEach(c=>c.classList.remove('active'));this.classList.add('active');">${t}</div>`).join('')}</div>
+    <div class="rule"></div>
+    <div class="flex items-center justify-between mb-3">
+      <span style="font-size:13px;color:var(--dim);">Total</span>
+      <span style="font-size:18px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">${fmt$(o.price)}</span>
+    </div>
+    <div style="font-size:10px;color:var(--dim-2);margin-bottom:16px;display:flex;align-items:flex-start;gap:6px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.5" style="flex-shrink:0;margin-top:1px;"><path d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Refund protection included. Full refund if cancelled.</span>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="completeBooking('${cid}',${oidx})">Confirm Booking</button>
+  `);
+}
+
+function completeBooking(cid,oidx){
+  const c=CREATORS.find(x=>x.id===cid);
+  const o=c.offerings[oidx];
+  fanBookings.push({creatorId:cid,fmt:o.fmt,dur:o.dur,price:o.price,date:'Wed, Jun 14 · 11:30 AM'});
+  creatorRequests.push({fanIdx:0,creatorId:cid,fmt:o.fmt,dur:o.dur,price:o.price,date:'Jun 14 · 11:30 AM'});
+  closeSheet();
+  toast('Booking confirmed!');
+  renderCallsList();
+}
+
+// ============================================================
+// CALL LOBBY + LIVE CALL
+// ============================================================
+function openCallLobby(cid, role){
+  const c=CREATORS.find(x=>x.id===cid);
+  const screen = pushScreen(`
+    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 54px);text-align:center;padding:20px;">
+      <div style="margin-bottom:20px;">${avatarHTML(c.grad,c.initials,80)}</div>
+      <div style="font-size:20px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">${role==='fan'?c.name:FANS[0].name}</div>
+      <div style="font-size:12px;color:var(--dim);margin-top:4px;">${role==='fan'?'Video Call · 30 min':'Incoming call'}</div>
+      <div class="flex gap-4 mt-6 mb-6">
+        <div style="width:56px;height:56px;border-radius:50%;border:1px solid rgba(201,162,75,.2);background:rgba(201,162,75,.06);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.5"><path d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div style="width:56px;height:56px;border-radius:50%;border:1px solid rgba(201,162,75,.2);background:rgba(201,162,75,.06);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.5"><path d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9.75a2.25 2.25 0 002.25-2.25V7.5a2.25 2.25 0 00-2.25-2.25H4.5A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--dim-2);margin-bottom:32px;">You can join early</div>
+      <button class="btn btn-primary" onclick="startLiveCall('${cid}','${role}')">Join Call</button>
+      <div style="cursor:pointer;margin-top:16px;font-size:12px;color:var(--dim);" onclick="popScreen()">Back</div>
+    </div>
+  `);
+}
+
+function startLiveCall(cid, role){
+  const c=CREATORS.find(x=>x.id===cid);
+  let secs=0;
+  popScreen();
+  const screen = pushScreen(`
+    <div style="display:flex;flex-direction:column;height:calc(100vh - 54px);">
+      <div class="flex items-center justify-between" style="padding:12px 4px;border-bottom:1px solid var(--line-soft);">
+        <div class="flex items-center gap-1">
+          <div style="width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.5s infinite;"></div>
+          <span style="font-size:10px;color:var(--dim);letter-spacing:.1em;">PRIVATE · ENCRYPTED · RECORDED</span>
+        </div>
+        <span id="callTimer" style="font-size:13px;font-weight:600;color:var(--cream);font-variant-numeric:tabular-nums;">00:00</span>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+        <div style="width:200px;height:260px;border-radius:20px;background:${c.grad};display:flex;align-items:center;justify-content:center;margin-bottom:20px;position:relative;">
+          <span style="font-size:48px;font-family:'Cormorant Garamond',serif;color:rgba(244,236,224,.7);">${role==='fan'?c.initials:FANS[0].ini}</span>
+          <div style="position:absolute;bottom:-10px;right:-10px;width:60px;height:80px;border-radius:12px;background:linear-gradient(135deg,#2D1B0E,#3A2515);border:2px solid var(--noir);display:flex;align-items:center;justify-content:center;">
+            <span style="font-size:16px;font-family:'Cormorant Garamond',serif;color:rgba(244,236,224,.6);">${role==='fan'?'+':c.initials}</span>
+          </div>
+        </div>
+        <div style="font-size:16px;font-weight:600;color:var(--cream);">${role==='fan'?c.name:FANS[0].name}</div>
+      </div>
+      <div class="flex items-center justify-center gap-5" style="padding:20px 0 40px;">
+        <div style="width:50px;height:50px;border-radius:50%;background:var(--surf-2);border:1px solid var(--line-soft);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--cream)" stroke-width="1.5"><path d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div style="width:50px;height:50px;border-radius:50%;background:var(--surf-2);border:1px solid var(--line-soft);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--cream)" stroke-width="1.5"><path d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9.75a2.25 2.25 0 002.25-2.25V7.5a2.25 2.25 0 00-2.25-2.25H4.5A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div style="width:56px;height:56px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;cursor:pointer;" onclick="endCall()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+    </div>
+    <style>@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}</style>
+  `);
+  callTimer = setInterval(()=>{
+    secs++;
+    const el=$('#callTimer');
+    if(el) el.textContent=`${String(Math.floor(secs/60)).padStart(2,'0')}:${String(secs%60).padStart(2,'0')}`;
+  },1000);
+  screen._cleanup=()=>{if(callTimer){clearInterval(callTimer);callTimer=null;}};
+}
+
+function endCall(){
+  if(callTimer){clearInterval(callTimer);callTimer=null;}
+  popScreen();
+  // Rating sheet
+  openSheet(`
+    <div class="text-center mb-4">
+      <p class="font-display" style="font-size:22px;font-weight:600;color:var(--cream);">How was your call?</p>
+    </div>
+    <div class="flex justify-center gap-2 mb-5" id="rateStars">
+      ${[1,2,3,4,5].map(s=>`<svg class="star" width="32" height="32" viewBox="0 0 20 20" fill="var(--dim-2)" style="cursor:pointer;opacity:.3;transition:all .2s;" onclick="rateStars(${s})"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`).join('')}
+    </div>
+    <p style="font-size:12px;font-weight:600;color:var(--cream);margin-bottom:8px;">Add a tip</p>
+    <div class="flex gap-2 mb-4" id="tipBtns">
+      ${['None','$50','$100','$250'].map((t,i)=>`<div class="chip ${i===0?'active':''}" style="flex:1;justify-content:center;" onclick="$$('#tipBtns .chip').forEach(c=>c.classList.remove('active'));this.classList.add('active');">${t}</div>`).join('')}
+    </div>
+    <textarea class="input mb-4" placeholder="Leave a note (optional)" rows="2" style="resize:none;"></textarea>
+    <button class="btn btn-primary btn-full" onclick="closeSheet();toast('Review submitted. Thank you!');">Submit</button>
+  `);
+}
+function rateStars(n){
+  $$('#rateStars .star').forEach((s,i)=>{
+    s.style.opacity=i<n?'1':'.3';
+    s.setAttribute('fill',i<n?'var(--gold)':'var(--dim-2)');
+  });
+}
+
+// ============================================================
+// CREATOR SCREENS
+// ============================================================
+function renderCreator(scroll){
+  scroll.innerHTML += `<div class="tabscreen" id="tab-studio">
+    <div class="flex items-center justify-between mb-5" style="padding-top:4px;">
+      <div><p class="kicker">Creator Studio</p><h2 class="font-display" style="font-size:24px;font-weight:600;color:var(--cream);">Léonie Archambeau</h2></div>
+      ${avatarHTML(CREATORS[0].grad,CREATORS[0].initials,40)}
+    </div>
+    <div class="card p-5 mb-4" style="background:linear-gradient(135deg,rgba(201,162,75,.06),rgba(11,9,8,.95));">
+      <p class="kicker mb-1">This Month</p>
+      <p class="font-display" style="font-size:40px;font-weight:600;color:var(--cream);">$14,400</p>
+      <p style="font-size:12px;color:var(--dim);margin-top:2px;">6 calls completed</p>
+    </div>
+    <div class="flex gap-3 mb-5" style="text-align:center;">
+      <div class="card p-3" style="flex:1;cursor:pointer;"><span style="font-size:18px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">184</span><br><span style="font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;">Calls</span></div>
+      <div class="card p-3" style="flex:1;"><span style="font-size:18px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">4.9</span><br><span style="font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;">Rating</span></div>
+      <div class="card p-3" style="flex:1;"><span style="font-size:18px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">12m</span><br><span style="font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;">Response</span></div>
+    </div>
+    <div class="card flex items-center justify-between p-4 mb-4">
+      <div class="flex items-center gap-2"><div style="width:8px;height:8px;border-radius:50%;background:var(--green);"></div><span style="font-size:13px;color:var(--cream);">Accepting bookings</span></div>
+      <div style="width:40px;height:22px;border-radius:11px;background:var(--gold);position:relative;cursor:pointer;" onclick="this.style.background=this.style.background==='var(--gold)'?'var(--dim-2)':'var(--gold)';"><div style="width:18px;height:18px;border-radius:50%;background:var(--cream);position:absolute;top:2px;right:2px;transition:.2s;"></div></div>
+    </div>
+    <p class="kicker mb-3">Next Up</p>
+    <div id="studioNextUp"></div>
+  </div>`;
+
+  // Requests
+  scroll.innerHTML += `<div class="tabscreen" id="tab-requests">
+    <p class="kicker mb-2" style="padding-top:4px;">Incoming</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Requests</h2>
+    <div id="requestsList"></div>
+  </div>`;
+
+  // Calendar
+  scroll.innerHTML += `<div class="tabscreen" id="tab-calendar">
+    <p class="kicker mb-2" style="padding-top:4px;">Your Schedule</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Calendar</h2>
+    <div style="text-align:center;padding:40px 0;color:var(--dim-2);font-size:13px;">No confirmed calls yet.</div>
+  </div>`;
+
+  // Messages
+  scroll.innerHTML += `<div class="tabscreen" id="tab-cmessages">
+    <p class="kicker mb-2" style="padding-top:4px;">Conversations</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Messages</h2>
+    <div style="text-align:center;padding:40px 0;color:var(--dim-2);font-size:13px;">Fan messages will appear here.</div>
+  </div>`;
+
+  // Profile
+  scroll.innerHTML += `<div class="tabscreen" id="tab-cprofile">
+    <div class="text-center" style="padding-top:8px;margin-bottom:20px;">
+      ${avatarHTML(CREATORS[0].grad,CREATORS[0].initials,64)}
+      <div class="flex items-center justify-center gap-2 mt-3"><span style="font-size:18px;font-weight:600;color:var(--cream);">${CREATORS[0].name}</span>${badgeHTML(true)}</div>
+      <div style="font-size:12px;color:var(--dim);margin-top:2px;">${CREATORS[0].role}</div>
+      <div style="font-size:11px;color:var(--gold);margin-top:6px;cursor:pointer;" onclick="openCreatorProfile('c1')">View public profile &rarr;</div>
+    </div>
+    ${['Edit Profile','Edit Rates','Payouts','Availability','Verification'].map(item=>`
+      <div class="flex items-center justify-between p-4" style="border-bottom:1px solid var(--line-soft);cursor:pointer;" onclick="toast('${item}')">
+        <span style="font-size:14px;color:var(--cream);">${item}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--dim-2)" stroke-width="1.5"><path d="M8.25 4.5l7.5 7.5-7.5 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    `).join('')}
+    <button class="btn btn-ghost btn-full mt-5" onclick="showOverlay('role')">Switch Experience</button>
+    <button class="btn btn-ghost btn-full mt-2" onclick="showOverlay('welcome')" style="color:var(--dim-2);border-color:var(--line-soft);">Sign Out</button>
+  </div>`;
+
+  setTimeout(()=>renderCreatorData(),10);
+}
+
+function renderCreatorData(){
+  const next=$('#studioNextUp');
+  const reqList=$('#requestsList');
+  if(next){
+    if(creatorRequests.length){
+      const r=creatorRequests[0];const f=FANS[r.fanIdx];
+      next.innerHTML=`<div class="card p-4"><div class="flex items-center gap-3">${avatarHTML(f.grad,f.ini,40)}<div style="flex:1;"><div style="font-size:14px;font-weight:600;color:var(--cream);">${f.name}</div><div style="font-size:11px;color:var(--dim);">${r.fmt} · ${r.dur}min · ${r.date}</div></div></div><div class="flex gap-2 mt-3"><button class="btn btn-primary btn-sm" style="flex:1;" onclick="openCallLobby('${r.creatorId}','creator')">Join</button><button class="btn btn-ghost btn-sm" style="flex:1;">Message</button></div></div>`;
+    } else {
+      next.innerHTML='<div class="card p-5 text-center" style="color:var(--dim-2);font-size:13px;">No upcoming calls</div>';
+    }
+  }
+  if(reqList){
+    if(creatorRequests.length){
+      reqList.innerHTML=creatorRequests.map((r,i)=>{const f=FANS[r.fanIdx];return `<div class="card p-4 mb-3" id="req-${i}" style="border:1px solid rgba(201,162,75,.15);background:linear-gradient(135deg,rgba(201,162,75,.04),rgba(11,9,8,.95));"><div class="flex items-center gap-3 mb-3">${avatarHTML(f.grad,f.ini,40)}<div style="flex:1;"><div style="font-size:14px;font-weight:600;color:var(--cream);">${f.name}</div><div style="font-size:11px;color:var(--dim);">${r.fmt} · ${r.dur}min · ${fmt$(r.price)}</div><div style="font-size:10px;color:var(--dim-2);">${r.date}</div></div></div><div class="flex gap-2"><button class="btn btn-primary btn-sm" style="flex:1;" onclick="acceptReq(${i})">Accept</button><button class="btn btn-ghost btn-sm" style="flex:1;" onclick="declineReq(${i})">Decline</button></div></div>`;}).join('');
+    } else {
+      reqList.innerHTML='<div class="card p-5 text-center" style="color:var(--dim-2);font-size:13px;">No pending requests. Sit back and relax.</div>';
+    }
+  }
+}
+function acceptReq(i){const el=$(`#req-${i}`);if(el){el.style.transition='all .3s';el.style.opacity='0';el.style.transform='translateX(100px)';setTimeout(()=>{el.remove();toast('Booking accepted');},300);}creatorRequests.splice(i,1);setTimeout(renderCreatorData,400);}
+function declineReq(i){const el=$(`#req-${i}`);if(el){el.style.transition='all .3s';el.style.opacity='0';el.style.transform='translateX(-100px)';setTimeout(()=>{el.remove();toast('Request declined');},300);}creatorRequests.splice(i,1);setTimeout(renderCreatorData,400);}
+
+// ============================================================
+// AGENCY SCREENS
+// ============================================================
+function renderAgency(scroll){
+  const managed = CREATORS.slice(0,4);
+
+  scroll.innerHTML += `<div class="tabscreen" id="tab-overview">
+    <div class="flex items-center justify-between mb-5" style="padding-top:4px;">
+      <div><p class="kicker">Agency Console</p><h2 class="font-display" style="font-size:24px;font-weight:600;color:var(--cream);">The Atelier Group</h2></div>
+      <div style="width:40px;height:40px;border-radius:12px;background:rgba(201,162,75,.08);border:1px solid rgba(201,162,75,.12);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:var(--gold);font-family:'Cormorant Garamond',serif;">A</div>
+    </div>
+    <div class="card p-5 mb-4" style="background:linear-gradient(135deg,rgba(201,162,75,.06),rgba(11,9,8,.95));">
+      <p class="kicker mb-1">Roster Revenue · This Month</p>
+      <p class="font-display" style="font-size:40px;font-weight:600;color:var(--cream);">$38,600</p>
+      <p style="font-size:12px;color:var(--dim);margin-top:2px;">Agency share: $7,720</p>
+    </div>
+    <div class="flex gap-3 mb-5" style="text-align:center;">
+      ${[{v:'24',l:'Bookings'},{v:'4',l:'Active'},{v:'4.9',l:'Avg Rating'}].map(s=>`<div class="card p-3" style="flex:1;"><span style="font-size:18px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">${s.v}</span><br><span style="font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;">${s.l}</span></div>`).join('')}
+    </div>
+    <p class="kicker mb-3">Top Performer</p>
+    <div class="card flex items-center gap-3 p-4 mb-5" style="border:1px solid rgba(201,162,75,.12);background:linear-gradient(135deg,rgba(201,162,75,.04),rgba(11,9,8,.95));">
+      ${avatarHTML(CREATORS[1].grad,CREATORS[1].initials,40)}
+      <div style="flex:1;"><div style="font-size:14px;font-weight:600;color:var(--cream);">${CREATORS[1].name}</div><div style="font-size:11px;color:var(--dim);">$12,800 revenue</div></div>
+    </div>
+  </div>`;
+
+  // Roster
+  scroll.innerHTML += `<div class="tabscreen" id="tab-roster">
+    <p class="kicker mb-2" style="padding-top:4px;">Talent</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Roster</h2>
+    ${managed.map((c,i)=>`
+      <div class="card flex items-center gap-3 p-4 mb-2" style="cursor:pointer;" onclick="openRosterCreator('${c.id}')">
+        ${avatarHTML(c.grad,c.initials,40)}
+        <div style="flex:1;min-width:0;">
+          <div class="flex items-center gap-2"><span style="font-size:13px;font-weight:600;color:var(--cream);">${c.name}</span><span style="font-size:9px;padding:2px 8px;border-radius:10px;background:rgba(127,181,138,.1);color:var(--green);border:1px solid rgba(127,181,138,.2);">Active</span></div>
+          <div style="font-size:11px;color:var(--dim);">${c.role}</div>
+        </div>
+        <div style="text-align:right;"><div style="font-size:12px;font-weight:600;color:var(--cream);">80/20</div><div style="font-size:9px;color:var(--dim-2);">split</div></div>
+      </div>
+    `).join('')}
+    <button class="btn btn-ghost btn-full mt-4" onclick="toast('Invite sent')">+ Add a Creator</button>
+  </div>`;
+
+  // Bookings
+  scroll.innerHTML += `<div class="tabscreen" id="tab-abookings">
+    <p class="kicker mb-2" style="padding-top:4px;">All Roster</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Bookings</h2>
+    ${managed.flatMap(c=>[1,2].map((_,j)=>`
+      <div class="card p-4 mb-2">
+        <div class="flex items-center gap-3">
+          ${avatarHTML(c.grad,c.initials,32)}
+          <div style="flex:1;"><div style="font-size:13px;font-weight:600;color:var(--cream);">${c.name}</div><div style="font-size:11px;color:var(--dim);">${FANS[j%FANS.length].name} · Video · 30min</div></div>
+          <div style="text-align:right;"><div style="font-size:12px;font-weight:600;color:var(--cream);">${fmt$(c.offerings[0].price)}</div><div style="font-size:9px;color:var(--dim-2);">Jun ${10+j*3}</div></div>
+        </div>
+      </div>
+    `)).join('')}
+  </div>`;
+
+  // Revenue
+  scroll.innerHTML += `<div class="tabscreen" id="tab-revenue">
+    <p class="kicker mb-2" style="padding-top:4px;">Earnings</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Revenue</h2>
+    <div class="card p-5 mb-4">
+      <p class="kicker mb-1">This Month</p>
+      <p class="font-display" style="font-size:32px;font-weight:600;color:var(--cream);">$38,600</p>
+      <div class="flex gap-3 mt-3">
+        <div style="flex:1;padding:8px;border-radius:10px;background:var(--surf-2);text-align:center;"><div style="font-size:14px;font-weight:600;color:var(--cream);">$30,880</div><div style="font-size:9px;color:var(--dim);">Creator (80%)</div></div>
+        <div style="flex:1;padding:8px;border-radius:10px;background:rgba(201,162,75,.05);border:1px solid rgba(201,162,75,.1);text-align:center;"><div style="font-size:14px;font-weight:600;color:var(--gold);">$7,720</div><div style="font-size:9px;color:var(--dim);">Agency (20%)</div></div>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-full mb-5">Withdraw $7,720</button>
+    <p class="kicker mb-3">Per Creator</p>
+    ${managed.map(c=>`
+      <div class="flex items-center gap-3 p-3" style="border-bottom:1px solid var(--line-soft);">
+        ${avatarHTML(c.grad,c.initials,32)}
+        <div style="flex:1;"><span style="font-size:13px;color:var(--cream);">${c.name}</span></div>
+        <div style="text-align:right;"><div style="font-size:12px;color:var(--cream);">${fmt$(Math.round(c.offerings[0].price*3.2))}</div><div style="font-size:9px;color:var(--gold);">+${fmt$(Math.round(c.offerings[0].price*3.2*.2))} agency</div></div>
+      </div>
+    `).join('')}
+  </div>`;
+
+  // Settings
+  scroll.innerHTML += `<div class="tabscreen" id="tab-asettings">
+    <p class="kicker mb-2" style="padding-top:4px;">Settings</p>
+    <h2 class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);margin-bottom:16px;">Agency</h2>
+    <div class="card p-4 mb-4" style="border:1px solid rgba(201,162,75,.12);background:linear-gradient(135deg,rgba(201,162,75,.04),rgba(11,9,8,.95));">
+      <div style="font-size:13px;font-weight:600;color:var(--gold);margin-bottom:2px;">Default Split</div>
+      <div style="font-size:12px;color:var(--dim);">Creator keeps 80%, agency keeps 20%</div>
+    </div>
+    ${['Team Members','Payout Accounts','Default Split'].map(item=>`
+      <div class="flex items-center justify-between p-4" style="border-bottom:1px solid var(--line-soft);cursor:pointer;" onclick="${item==='Default Split'?'openSplitSheet()':`toast('${item}')`}">
+        <span style="font-size:14px;color:var(--cream);">${item}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--dim-2)" stroke-width="1.5"><path d="M8.25 4.5l7.5 7.5-7.5 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    `).join('')}
+    <button class="btn btn-ghost btn-full mt-5" onclick="showOverlay('role')">Switch Experience</button>
+    <button class="btn btn-ghost btn-full mt-2" onclick="showOverlay('welcome')" style="color:var(--dim-2);border-color:var(--line-soft);">Sign Out</button>
+  </div>`;
+}
+
+function openRosterCreator(id){
+  const c=CREATORS.find(x=>x.id===id);
+  pushScreen(`
+    <div style="padding:0 4px;">
+      <div style="cursor:pointer;margin-bottom:16px;" onclick="popScreen()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="1.5"><path d="M15.75 19.5L8.25 12l7.5-7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="flex items-center gap-4 mb-5">
+        ${avatarHTML(c.grad,c.initials,56)}
+        <div><div class="flex items-center gap-2"><span style="font-size:18px;font-weight:600;color:var(--cream);">${c.name}</span>${badgeHTML()}</div><div style="font-size:12px;color:var(--dim);">${c.role}</div></div>
+      </div>
+      <div class="flex gap-3 mb-5" style="text-align:center;">
+        <div class="card p-3" style="flex:1;"><span style="font-size:18px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">${c.rating}</span><br><span style="font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;">Rating</span></div>
+        <div class="card p-3" style="flex:1;"><span style="font-size:18px;font-weight:600;color:var(--cream);font-family:'Cormorant Garamond',serif;">${c.reviews}</span><br><span style="font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;">Reviews</span></div>
+        <div class="card p-3" style="flex:1;"><span style="font-size:18px;font-weight:600;color:var(--green);font-family:'Cormorant Garamond',serif;">On</span><br><span style="font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;">Bookable</span></div>
+      </div>
+      <div class="card p-5 mb-4">
+        <p class="kicker mb-1">This Month</p>
+        <p class="font-display" style="font-size:28px;font-weight:600;color:var(--cream);">${fmt$(Math.round(c.offerings[0].price*3.2))}</p>
+        <div class="flex gap-3 mt-3">
+          <div style="flex:1;padding:8px;border-radius:10px;background:var(--surf-2);text-align:center;"><div style="font-size:13px;font-weight:600;color:var(--cream);">${fmt$(Math.round(c.offerings[0].price*3.2*.8))}</div><div style="font-size:9px;color:var(--dim);">Creator (80%)</div></div>
+          <div style="flex:1;padding:8px;border-radius:10px;background:rgba(201,162,75,.05);border:1px solid rgba(201,162,75,.1);text-align:center;"><div style="font-size:13px;font-weight:600;color:var(--gold);">${fmt$(Math.round(c.offerings[0].price*3.2*.2))}</div><div style="font-size:9px;color:var(--dim);">Agency (20%)</div></div>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-full mb-3" onclick="openSplitSheet()">Edit Split</button>
+      <button class="btn btn-ghost btn-full" onclick="openCreatorProfile('${c.id}')">View Public Profile</button>
+    </div>
+  `);
+}
+
+function openSplitSheet(){
+  openSheet(`
+    <p class="kicker mb-2">Revenue Split</p>
+    <p class="font-display" style="font-size:22px;font-weight:600;color:var(--cream);margin-bottom:16px;">Edit Split</p>
+    <div class="flex flex-col gap-2 mb-4" id="splitOptions">
+      ${['90/10','80/20','70/30','60/40'].map((s,i)=>`
+        <div class="card flex items-center justify-between p-4" style="cursor:pointer;${i===1?'border-color:rgba(201,162,75,.3);background:rgba(201,162,75,.06);':''}" onclick="$$('#splitOptions .card').forEach(c=>{c.style.borderColor='';c.style.background='';});this.style.borderColor='rgba(201,162,75,.3)';this.style.background='rgba(201,162,75,.06)';">
+          <span style="font-size:14px;font-weight:600;color:var(--cream);">${s}</span>
+          <span style="font-size:11px;color:var(--dim);">Creator / Agency</span>
+        </div>
+      `).join('')}
+    </div>
+    <button class="btn btn-primary btn-full" onclick="closeSheet();toast('Split updated');">Save</button>
+  `);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+showOverlay('welcome');
+</script>
+</body>
+</html>
